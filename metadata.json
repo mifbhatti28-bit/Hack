@@ -1,0 +1,6 @@
+{
+  "name": "Cyber AI Pro",
+  "description": "All-in-one AI-powered ethical hacking and cybersecurity learning and defensive assessment platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile, security learning level, XP, and counters",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "User email address" },
+        "xp": { "type": "integer", "description": "Total learning XP" },
+        "securityLevel": { "type": "string", "description": "Current security learning level label" },
+        "completedLessonsCount": { "type": "integer", "description": "Count of completed academy lessons" },
+        "assessmentsCount": { "type": "integer", "description": "Count of saved security assessments" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "displayName", "xp", "securityLevel", "completedLessonsCount", "assessmentsCount", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User preferences for theme, language, AI model, notifications, and privacy",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "language": { "type": "string", "enum": ["en", "ur"] },
+        "darkTheme": { "type": "boolean" },
+        "preferredModel": { "type": "string", "enum": ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-argon"] },
+        "defaultAiMode": { "type": "string" },
+        "notificationsEnabled": { "type": "boolean" },
+        "saveHistoryEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "language", "darkTheme", "preferredModel", "defaultAiMode", "notificationsEnabled", "saveHistoryEnabled", "createdAt", "updatedAt"]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "AI Hacker Assistant conversation session metadata",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "mode": { "type": "string" },
+        "language": { "type": "string", "enum": ["en", "ur"] },
+        "lastMessagePreview": { "type": "string" },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "mode", "language", "lastMessagePreview", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside an AI chat session",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "content": { "type": "string" },
+        "mode": { "type": "string" },
+        "language": { "type": "string", "enum": ["en", "ur"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sessionId", "role", "content", "mode", "language", "createdAt"]
+    },
+    "LessonProgress": {
+      "title": "LessonProgress",
+      "description": "Completion state and quiz score for an Ethical Hacking Academy lesson",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "lessonId": { "type": "string" },
+        "levelNumber": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "quizScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "lessonId", "levelNumber", "completed", "quizScore", "createdAt", "updatedAt"]
+    },
+    "QuizResult": {
+      "title": "QuizResult",
+      "description": "Recorded quiz attempt result",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "quizId": { "type": "string" },
+        "title": { "type": "string" },
+        "score": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "passed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "quizId", "title", "score", "totalQuestions", "passed", "createdAt"]
+    },
+    "SecurityReport": {
+      "title": "SecurityReport",
+      "description": "Exportable cybersecurity assessment report",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "projectName": { "type": "string" },
+        "scope": { "type": "string" },
+        "authorizationConfirmed": { "type": "boolean" },
+        "summary": { "type": "string" },
+        "resultType": { "type": "string", "enum": ["VERIFIED", "SIMULATED", "UNVERIFIED"] },
+        "findings": { "type": "array" },
+        "remediationChecklist": { "type": "array" },
+        "criticalCount": { "type": "integer" },
+        "highCount": { "type": "integer" },
+        "mediumCount": { "type": "integer" },
+        "lowCount": { "type": "integer" },
+        "infoCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "projectName", "scope", "authorizationConfirmed", "summary", "resultType", "findings", "remediationChecklist", "criticalCount", "highCount", "mediumCount", "lowCount", "infoCount", "createdAt", "updatedAt"]
+    },
+    "AnalysisHistory": {
+      "title": "AnalysisHistory",
+      "description": "Recent security assessment or lab activity log entry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "toolType": { "type": "string" },
+        "targetLabel": { "type": "string" },
+        "summary": { "type": "string" },
+        "severity": { "type": "string", "enum": ["Critical", "High", "Medium", "Low", "Informational"] },
+        "simulated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "toolType", "targetLabel", "summary", "severity", "simulated", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile document isolated by UID"
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User application settings isolated by UID"
+    },
+    "/users/{userId}/chat_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ChatSession" },
+      "description": "AI assistant chat sessions owned by the user"
+    },
+    "/users/{userId}/chat_sessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a user's AI chat session"
+    },
+    "/users/{userId}/lesson_progress/{lessonId}": {
+      "schema": { "$ref": "#/entities/LessonProgress" },
+      "description": "User academy lesson completion and scores"
+    },
+    "/users/{userId}/quiz_results/{resultId}": {
+      "schema": { "$ref": "#/entities/QuizResult" },
+      "description": "User academy and lab quiz attempt history"
+    },
+    "/users/{userId}/security_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SecurityReport" },
+      "description": "User saved cybersecurity reports"
+    },
+    "/users/{userId}/analysis_history/{historyId}": {
+      "schema": { "$ref": "#/entities/AnalysisHistory" },
+      "description": "User security analysis and lab history entries"
+    }
+  }
+}

@@ -1,0 +1,283 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared security primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+             data.xp is int && data.xp >= 0 && data.xp <= 1000000 &&
+             data.securityLevel is string && data.securityLevel.size() >= 1 && data.securityLevel.size() <= 60 &&
+             data.completedLessonsCount is int && data.completedLessonsCount >= 0 && data.completedLessonsCount <= 500 &&
+             data.assessmentsCount is int && data.assessmentsCount >= 0 && data.assessmentsCount <= 10000;
+    }
+
+    function isValidUserSettings(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.language is string && data.language in ['en', 'ur'] &&
+             data.darkTheme is bool &&
+             data.preferredModel is string && data.preferredModel in ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-argon'] &&
+             data.defaultAiMode is string && data.defaultAiMode.size() >= 1 && data.defaultAiMode.size() <= 50 &&
+             data.notificationsEnabled is bool &&
+             data.saveHistoryEnabled is bool;
+    }
+
+    function isValidChatSession(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.mode is string && data.mode.size() >= 1 && data.mode.size() <= 50 &&
+             data.language is string && data.language in ['en', 'ur'] &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 300 &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000;
+    }
+
+    function isValidChatMessage(data, sessionId) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.sessionId is string && data.sessionId == sessionId &&
+             data.role is string && data.role in ['user', 'model'] &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 40000 &&
+             data.mode is string && data.mode.size() >= 1 && data.mode.size() <= 50 &&
+             data.language is string && data.language in ['en', 'ur'];
+    }
+
+    function isValidLessonProgress(data, lessonId) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.lessonId is string && data.lessonId == lessonId &&
+             data.levelNumber is int && data.levelNumber >= 1 && data.levelNumber <= 4 &&
+             data.completed is bool &&
+             data.quizScore is int && data.quizScore >= 0 && data.quizScore <= 100;
+    }
+
+    function isValidQuizResult(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.quizId is string && data.quizId.size() >= 1 && data.quizId.size() <= 64 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.score is int && data.score >= 0 && data.score <= 100 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 50 &&
+             data.passed is bool;
+    }
+
+    function isValidSecurityReport(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 120 &&
+             data.scope is string && data.scope.size() >= 1 && data.scope.size() <= 300 &&
+             data.authorizationConfirmed is bool &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 2000 &&
+             data.resultType is string && data.resultType in ['VERIFIED', 'SIMULATED', 'UNVERIFIED'] &&
+             data.findings is list && data.findings.size() <= 50 && (data.findings.size() == 0 || data.findings[0] is map) &&
+             data.remediationChecklist is list && data.remediationChecklist.size() <= 30 && (data.remediationChecklist.size() == 0 || data.remediationChecklist[0] is string) &&
+             data.criticalCount is int && data.criticalCount >= 0 && data.criticalCount <= 500 &&
+             data.highCount is int && data.highCount >= 0 && data.highCount <= 500 &&
+             data.mediumCount is int && data.mediumCount >= 0 && data.mediumCount <= 500 &&
+             data.lowCount is int && data.lowCount >= 0 && data.lowCount <= 500 &&
+             data.infoCount is int && data.infoCount >= 0 && data.infoCount <= 500;
+    }
+
+    function isValidAnalysisHistory(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.toolType is string && data.toolType.size() >= 1 && data.toolType.size() <= 60 &&
+             data.targetLabel is string && data.targetLabel.size() >= 1 && data.targetLabel.size() <= 200 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000 &&
+             data.severity is string && data.severity in ['Critical', 'High', 'Medium', 'Low', 'Informational'] &&
+             data.simulated is bool;
+    }
+
+    // 1. User Profile (PII isolated to owner only; list forbidden)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'xp', 'securityLevel', 'completedLessonsCount', 'assessmentsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'xp', 'securityLevel', 'completedLessonsCount', 'assessmentsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'xp', 'securityLevel', 'completedLessonsCount', 'assessmentsCount', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // 2. User Settings
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(settingId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         settingId == 'preferences' &&
+                         incoming().keys().hasAll(['userId', 'language', 'darkTheme', 'preferredModel', 'defaultAiMode', 'notificationsEnabled', 'saveHistoryEnabled', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'language', 'darkTheme', 'preferredModel', 'defaultAiMode', 'notificationsEnabled', 'saveHistoryEnabled', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidUserSettings(incoming());
+
+        allow update: if isOwner(userId) &&
+                         settingId == 'preferences' &&
+                         isValidUserSettings(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['language', 'darkTheme', 'preferredModel', 'defaultAiMode', 'notificationsEnabled', 'saveHistoryEnabled', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(settingId);
+      }
+
+      // 3. AI Chat Sessions
+      match /chat_sessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'mode', 'language', 'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'mode', 'language', 'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidChatSession(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidChatSession(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'mode', 'language', 'lastMessagePreview', 'messageCount', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+
+        // 4. AI Chat Messages
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(sessionId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(sessionId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(sessionId) &&
+                           isValidId(messageId) &&
+                           exists(/databases/$(database)/documents/users/$(userId)/chat_sessions/$(sessionId)) &&
+                           incoming().keys().hasAll(['userId', 'sessionId', 'role', 'content', 'mode', 'language', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'sessionId', 'role', 'content', 'mode', 'language', 'createdAt']) &&
+                           incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                           isValidChatMessage(incoming(), sessionId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(sessionId) && isValidId(messageId);
+        }
+      }
+
+      // 5. Academy Lesson Progress
+      match /lesson_progress/{lessonId} {
+        allow get: if isOwner(userId) && isValidId(lessonId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(lessonId) &&
+                         incoming().keys().hasAll(['userId', 'lessonId', 'levelNumber', 'completed', 'quizScore', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'lessonId', 'levelNumber', 'completed', 'quizScore', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidLessonProgress(incoming(), lessonId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(lessonId) &&
+                         isValidLessonProgress(incoming(), lessonId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().lessonId == existing().lessonId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['levelNumber', 'completed', 'quizScore', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(lessonId);
+      }
+
+      // 6. Quiz Results
+      match /quiz_results/{resultId} {
+        allow get: if isOwner(userId) && isValidId(resultId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(resultId) &&
+                         incoming().keys().hasAll(['userId', 'quizId', 'title', 'score', 'totalQuestions', 'passed', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'quizId', 'title', 'score', 'totalQuestions', 'passed', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidQuizResult(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(resultId);
+      }
+
+      // 7. Security Reports
+      match /security_reports/{reportId} {
+        allow get: if isOwner(userId) && isValidId(reportId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reportId) &&
+                         incoming().keys().hasAll(['userId', 'projectName', 'scope', 'authorizationConfirmed', 'summary', 'resultType', 'findings', 'remediationChecklist', 'criticalCount', 'highCount', 'mediumCount', 'lowCount', 'infoCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'projectName', 'scope', 'authorizationConfirmed', 'summary', 'resultType', 'findings', 'remediationChecklist', 'criticalCount', 'highCount', 'mediumCount', 'lowCount', 'infoCount', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidSecurityReport(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(reportId) &&
+                         isValidSecurityReport(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['projectName', 'scope', 'authorizationConfirmed', 'summary', 'resultType', 'findings', 'remediationChecklist', 'criticalCount', 'highCount', 'mediumCount', 'lowCount', 'infoCount', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(reportId);
+      }
+
+      // 8. Analysis History
+      match /analysis_history/{historyId} {
+        allow get: if isOwner(userId) && isValidId(historyId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(historyId) &&
+                         incoming().keys().hasAll(['userId', 'toolType', 'targetLabel', 'summary', 'severity', 'simulated', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'toolType', 'targetLabel', 'summary', 'severity', 'simulated', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidAnalysisHistory(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(historyId);
+      }
+    }
+  }
+}
